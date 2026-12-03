@@ -28,12 +28,29 @@
     const paired = grid && !grid.classList.contains('db-one');
     if (ch.config.type === 'doughnut') { const l = ch.options.plugins.legend.labels; l.font = { size: 8 }; l.boxWidth = 7; l.boxHeight = 7; l.padding = 4; }
     if (ch.options.indexAxis === 'y') ch.options.scales.y.ticks.font = { size: 8, weight: 600 };
+    if (ch.canvas.id === 'db-months') {
+      ch.options.plugins.datalabels.font = { size: 7.5, weight: 600 };
+      // Four-digit labels are wider than a printed bar, so they stand upright.
+      const wide = ch.data.datasets[0].data.some(function (x) { return Math.abs(x || 0) >= 999.5; });
+      ch.options.plugins.datalabels.rotation = wide ? -90 : 0;
+      ch.options.plugins.datalabels.align = wide ? 'start' : 'end';
+      ch.options.plugins.datalabels.anchor = 'end';
+      ch.options.plugins.datalabels.offset = wide ? 3 : 1;
+      ch.options.plugins.datalabels.color = wide
+        ? function (c) { return c.dataset.backgroundColor[c.dataIndex] === PALETTE[0] ? '#fff' : INK; }
+        : INK2;
+      Object.assign(ch.options.scales.x.ticks, { autoSkip: false, minRotation: 45, maxRotation: 45, font: { size: 7.5 } });
+    }
     ch.resize(paired ? PRINT_HALF : PRINT_W, PRINT_H);
     ch.update('none');
   }
   function forScreen(ch) {
     if (ch.config.type === 'doughnut') { const l = ch.options.plugins.legend.labels; l.font = { size: 12 }; l.boxWidth = 10; l.boxHeight = 10; l.padding = 10; }
     if (ch.options.indexAxis === 'y') ch.options.scales.y.ticks.font = { weight: 600 };
+    if (ch.canvas.id === 'db-months') {
+      Object.assign(ch.options.plugins.datalabels, { font: { size: 10, weight: 600 }, rotation: 0, align: 'end', anchor: 'end', offset: 1, color: INK2 });
+      Object.assign(ch.options.scales.x.ticks, { autoSkip: true, minRotation: 0, maxRotation: 0, font: { size: 11 } });
+    }
     ch.resize();
     ch.update('none');
   }
@@ -424,8 +441,6 @@
     function drawMonths() {
       const ps = loaded.filter(function (p) { return p <= P; }).slice(-12);
       const vals = ps.map(totalVal);
-      let hi = -1, lo = -1;
-      vals.forEach(function (x, i) { if (x === null) return; if (hi < 0 || x > vals[hi]) hi = i; if (lo < 0 || x < vals[lo]) lo = i; });
       mk('db-months', {
         type: 'bar',
         data: { labels: ps.map(short), datasets: [{ data: vals.map(chartNum), backgroundColor: ps.map(function (p) { return p === P ? PALETTE[0] : '#A9CFCB'; }), borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 34 }] },
@@ -435,7 +450,7 @@
           scales: { y: valueAxis(), x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, font: { size: 11 } } } },
           plugins: { tooltip: Object.assign({}, tip, { displayColors: false, callbacks: { title: function (c) { return label(ps[c[0].dataIndex]); }, label: function (c) { return fmt(vals[c.dataIndex]) + unitSuffix; } } }),
             datalabels: labels({ anchor: 'end', align: 'end', offset: 1, color: INK2, font: { size: 10, weight: 600 },
-              display: function (c) { return vals[c.dataIndex] !== null && (!printing || c.dataIndex === hi || c.dataIndex === lo || ps[c.dataIndex] === P); },
+              display: function (c) { return vals[c.dataIndex] !== null; },
               formatter: function (x) { return x === null ? '' : Math.round(x).toLocaleString(loc); } }) },
         },
       });
